@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Sécheresse · Bassin de l’Oum Er-Rbia · Groupe 4</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="theme-color" content="#0f1b24">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="stage">
+    <div id="map" aria-label="Carte de la sécheresse dans le bassin de l’Oum Er-Rbia"></div>
+    <div id="swipe" hidden><div class="swipe-handle" role="slider" aria-label="Curseur de comparaison" tabindex="0"><span></span><em class="tm-badge tm-l" id="tmBadgeL" hidden></em><em class="tm-badge tm-r" id="tmBadgeR" hidden></em></div></div>
+  </div>
+
+  <!-- ============ En-tête ============ -->
+  <header class="brand glass">
+    <div class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    <div class="brand-txt">
+      <h1>Sécheresse · Oum Er-Rbia</h1>
+      <p>Bassin versant, Maroc · pluie, indices, satellites · 2000 – aujourd’hui</p>
+    </div>
+    <div class="brand-btns">
+      <span class="chip net" id="netBadge" hidden>Hors ligne</span>
+      <button class="chip" id="btnLeft" aria-expanded="true">Couches</button>
+      <button class="chip" id="btnRight" aria-expanded="true">Analyse</button>
+    </div>
+  </header>
+
+  <!-- ============ Panneau gauche : fonds & couches ============ -->
+  <aside id="left" class="panel glass" aria-label="Fonds de carte et couches">
+    <section id="tmSection">
+      <h2>Machine à remonter le temps</h2>
+      <p class="note">Images réelles année après année, comme l’historique de Google Earth. Choisissez une archive, puis glissez le curseur.</p>
+      <div class="seg" id="tmSrc" role="group" aria-label="Archive d’images">
+        <button type="button" data-src="wayback" aria-pressed="false">Esri · 2014 →</button>
+        <button type="button" data-src="s2" aria-pressed="false">Sentinel-2 · 10 m</button>
+        <button type="button" data-src="modis" aria-pressed="false">MODIS · 2000 →</button>
+      </div>
+      <label class="check" id="tmLocalRow" hidden><input type="checkbox" id="tmLocal" checked> Seulement les images qui changent ici</label>
+      <label class="row" id="tmMonthRow" hidden><span>Mois de l’image</span><select id="tmMonth"></select></label>
+      <div class="tm-now"><b id="tmLabel">Aucune archive choisie</b><small id="tmSub"></small></div>
+      <div id="tmSingle">
+        <div class="tm-bar">
+          <button class="round" id="tmPlay" aria-label="Lecture" disabled>▶</button>
+          <button class="round small" id="tmPrev" aria-label="Image précédente" disabled>‹</button>
+          <button class="round small" id="tmNext" aria-label="Image suivante" disabled>›</button>
+          <input type="range" id="tmSlider" min="0" max="0" value="0" step="1" disabled aria-label="Date de l’image">
+        </div>
+        <div class="tm-ticks" id="tmTicks"></div>
+      </div>
+      <label class="check"><input type="checkbox" id="tmCmp"> Comparer deux dates (rideau avant / après)</label>
+      <div id="tmCmpRow" hidden>
+        <label class="row"><span>Avant (à gauche)</span><select id="tmA" disabled></select></label>
+        <label class="row"><span>Après (à droite)</span><select id="tmB" disabled></select></label>
+      </div>
+      <label class="check"><input type="checkbox" id="tmSync"> Suivre la frise des pluies (mois choisi en bas)</label>
+      <label class="row">
+        <span>Aller à un site d’étude</span>
+        <select id="tmSite">
+          <option value="">Choisir…</option>
+          <option value="massira">Lac d’Al Massira</option>
+          <option value="bin">Barrage Bin el Ouidane</option>
+          <option value="hansali">Barrage Ahmed El Hansali</option>
+          <option value="hassan">Barrage Hassan I</option>
+          <option value="tadla">Périmètres irrigués de Tadla</option>
+        </select>
+      </label>
+      <p class="note" id="tmNote">Un site d’étude ouvre directement la comparaison Sentinel-2 2018 contre 2024.</p>
+    </section>
+
+    <section>
+      <h2>Fond de carte</h2>
+      <div id="baseList" class="baselist"></div>
+      <label class="row">
+        <span>Mon fond satellite (URL XYZ, avec votre clé si besoin)</span>
+        <input type="url" id="customUrl" placeholder="https://…/{z}/{x}/{y}.jpg">
+      </label>
+      <div class="btns"><button class="btn small" id="customGo" type="button">Utiliser ce fond</button></div>
+      <div class="btns"><button class="btn small" id="btnS1Cfg" type="button">Réglages Copernicus (radar)</button></div>
+      <label class="row s2year" id="s2yearRow">
+        <span>Année de la mosaïque Sentinel-2</span>
+        <select id="s2year"></select>
+      </label>
+      <div class="datebox" id="dateBox">
+        <label class="row">
+          <span>Date de l’image NASA</span>
+          <input type="date" id="gibsDate">
+        </label>
+        <label class="check"><input type="checkbox" id="gibsSync" checked> Suivre la frise temporelle</label>
+      </div>
+    </section>
+
+    <section>
+      <h2>Comparer deux fonds</h2>
+      <label class="check"><input type="checkbox" id="cmpOn"> Activer le rideau de comparaison</label>
+      <label class="row" id="cmpRow" hidden>
+        <span>Fond affiché à droite</span>
+        <select id="cmpSel"></select>
+      </label>
+    </section>
+
+    <section>
+      <h2>Couches</h2>
+      <div id="layerList"></div>
+    </section>
+
+    <section id="mySec">
+      <h2>Mes données</h2>
+      <p class="note" style="margin-top:0">Ajoutez vos couches : shapefile (<b>.zip</b>, ou <b>.shp + .dbf + .prj</b> choisis ensemble), GeoJSON, KML ou GPX. Vous pouvez aussi les glisser sur la carte.</p>
+      <label class="btn filebtn">+ Ajouter des fichiers
+        <input type="file" id="myFile" multiple accept=".zip,.shp,.dbf,.prj,.cpg,.geojson,.json,.kml,.gpx" hidden>
+      </label>
+      <div id="myList"></div>
+      <p class="note" id="myNote"></p>
+    </section>
+
+    <section id="geoSec">
+      <h2>Géologie : ASTER, relief et failles</h2>
+
+      <h3>1 · Relief ombré (MNT ouvert)</h3>
+      <label class="check"><input type="checkbox" id="hillOn"> Afficher le relief ombré</label>
+      <label class="row"><span>Direction du soleil : <b id="hillAzV">315</b>°</span><input type="range" id="hillAz" min="0" max="360" value="315"></label>
+      <label class="row"><span>Hauteur du soleil : <b id="hillAltV">35</b>°</span><input type="range" id="hillAlt" min="10" max="70" value="35"></label>
+      <label class="row"><span>Exagération verticale : ×<b id="hillExV">2</b></span><input type="range" id="hillEx" min="1" max="8" step="0.5" value="2"></label>
+      <label class="row"><span>Opacité</span><input type="range" id="hillOp" min="0.2" max="1" step="0.05" value="0.75"></label>
+      <p class="note">Faire varier la direction du soleil fait ressortir les failles dans toutes les orientations.</p>
+
+      <h3>2 · Images satellites pour la minéralogie</h3>
+      <label class="row"><span>Capteur</span><select id="astSrc"><option value="aster">ASTER (15 m VNIR, 30 m SWIR, archive 2000–2008)</option><option value="s2">Sentinel-2 L2A (10–20 m, toujours acquis)</option></select></label>
+      <label class="check" id="astSwirRow"><input type="checkbox" id="astSwir" checked> Seulement les scènes avec SWIR (avant avril 2008)</label>
+      <div class="btns"><button class="btn" id="astFind" type="button">Chercher les scènes dans la vue</button></div>
+      <label class="row"><span>Scène</span><select id="astScene"><option value="">Aucune recherche faite</option></select></label>
+      <label class="row"><span>Combinaison de bandes</span>
+        <select id="astPreset">
+          <option value="f321">3-2-1 · fausse couleur (végétation, sols)</option>
+          <option value="sw468">4-6-8 · lithologie (SWIR)</option>
+          <option value="alt">Altération : AlOH, FeOH, MgOH/carbonates</option>
+          <option value="fer">Oxydes de fer</option>
+          <option value="kao">Kaolin et argiles</option>
+          <option value="custom">Personnalisée (formules ci-dessous)</option>
+        </select></label>
+      <div class="coords" style="grid-template-columns:1fr 1fr 1fr">
+        <label>Rouge<input id="astR" type="text" value="B3"></label>
+        <label>Vert<input id="astG" type="text" value="B2"></label>
+        <label>Bleu<input id="astB" type="text" value="B1"></label>
+      </div>
+      <div class="coords" style="grid-template-columns:1fr 1fr 1fr">
+        <label>Min<input id="astMin" type="text" inputmode="decimal" value="0"></label>
+        <label>Max<input id="astMax" type="text" inputmode="decimal" value="200"></label>
+        <label>Gamma<input id="astGamma" type="text" inputmode="decimal" value="1"></label>
+      </div>
+      <label class="row"><span>Palette d’un rapport (Sentinel-2)</span><select id="astCmap"><option value="viridis">viridis</option><option value="magma">magma</option><option value="inferno">inferno</option><option value="rdylbu_r">rouge-bleu</option><option value="gray">gris</option></select></label>
+      <p class="note" id="astBandNote">Bandes : B1, B2, B3 (VNIR) et B4 à B9 (SWIR). Formules permises : <code>B4/B2</code>, <code>(B5+B7)/B6</code>… Pour un rapport de bandes, mettez un min et un max proches de 1 (par exemple 0,9 et 1,25).</p>
+      <div class="btns"><button class="btn on" id="astShow" type="button">Afficher la composition</button><button class="btn ghost" id="astHide" type="button">Retirer</button></div>
+      <label class="row"><span>Opacité de l’image ASTER</span><input type="range" id="astOp" min="0.2" max="1" step="0.05" value="1"></label>
+      <p class="note" id="astMsg"></p>
+
+      <h3>3 · Extraire les failles (linéaments)</h3>
+      <label class="row"><span>Source de l’analyse</span>
+        <select id="linSrc"><option value="dem">Relief (MNT) de la vue</option><option value="view">Image affichée (fond, ASTER…)</option></select></label>
+      <label class="row"><span>Sensibilité : <b id="linSensV">95</b> % (plus haut = moins de lignes)</span><input type="range" id="linSens" min="85" max="99.5" step="0.5" value="95"></label>
+      <label class="row"><span>Longueur minimale (km)</span><input type="text" id="linMin" inputmode="decimal" value="3"></label>
+      <div class="btns"><button class="btn on" id="linGo" type="button">Extraire les failles</button><button class="btn" id="linSave" type="button" disabled>Exporter GeoJSON</button><button class="btn ghost" id="linClear" type="button">Effacer</button></div>
+      <label class="row"><span>Rayon de lissage de la densité (km)</span><input type="text" id="linRad" inputmode="decimal" value="5"></label>
+      <div class="btns"><button class="btn" id="linDens" type="button" disabled>Carte de densité</button><button class="btn" id="linRoseZone" type="button" disabled>Rose de la zone dessinée</button></div>
+      <canvas id="linRose" width="320" height="320" style="width:160px;height:160px;display:block;margin:10px auto 0" hidden></canvas>
+      <canvas id="linRoseZ" width="320" height="320" style="width:160px;height:160px;display:block;margin:10px auto 0" hidden></canvas>
+      <p class="note" id="linZStat"></p>
+      <p class="note" id="linStat"></p>
+
+      <h3>4 · Carte géologique, mines et indices (WMS ou XYZ)</h3>
+      <p class="note" style="margin-top:0">Collez l’adresse d’un service WMS (carte géologique du Maroc de votre organisme, OneGeology, service des mines…) avec le nom de la couche, ou une adresse de tuiles <code>https://…/{z}/{x}/{y}.png</code>. Elle se superpose aux failles extraites. Je ne connais pas d’adresse officielle garantie : demandez-la à la Direction de la Géologie ou au portail du service.</p>
+      <label class="row"><span>Adresse du service</span><input type="text" id="wmsUrl" placeholder="https://…/wms ou https://…/{z}/{x}/{y}.png"></label>
+      <label class="row"><span>Nom de la couche (WMS seulement)</span><input type="text" id="wmsLayer" placeholder="ex. geologie_1M"></label>
+      <label class="row"><span>Opacité</span><input type="range" id="wmsOp" min="0.2" max="1" step="0.05" value="0.7"></label>
+      <div class="btns"><button class="btn on" id="wmsAdd" type="button">Afficher la couche</button><button class="btn ghost" id="wmsRm" type="button">Retirer</button></div>
+    </section>
+
+    <section id="hydSec">
+      <h2>Hydrologie (MNT)</h2>
+      <p class="note" style="margin-top:0">Calculs sur le relief de la vue affichée (zoomez sur votre secteur) : bassin versant d’un clic, réseau de drainage, profil, pente, courbure et humidité du terrain.</p>
+      <label class="row"><span>Seuil de drainage (km²)</span><input type="number" id="hydThr" value="2" min="0.05" step="0.5" inputmode="decimal"></label>
+      <div class="btns">
+        <button class="btn" id="hydWs" type="button">Bassin versant d’un point</button>
+        <button class="btn" id="hydNet" type="button">Réseau de drainage</button>
+        <button class="btn" id="hydProf" type="button">Profil d’une ligne</button>
+      </div>
+      <label class="row"><span>Relief dérivé</span>
+        <select id="hydRas"><option value="">Aucun</option><option value="slope">Pente</option><option value="curv">Courbure</option><option value="twi">Humidité du terrain (TWI)</option></select></label>
+      <div id="hydLegend" hidden><div id="hydLegendBar" class="hydbar"></div><small id="hydLegendTxt"></small></div>
+      <label class="row"><span>Tampon failles (m)</span><input type="number" id="hydBuf" value="500" min="100" step="100" inputmode="numeric"></label>
+      <div class="btns">
+        <button class="btn" id="hydLin" type="button">Failles × cours d’eau</button>
+        <button class="btn" id="hydZone" type="button" hidden>Sécheresse de ce bassin versant</button>
+        <button class="btn ghost" id="hydClear" type="button">Effacer</button>
+      </div>
+      <p class="note" id="hydOut"></p>
+      <div id="hydProfBox" hidden><div class="chartbox short"><canvas id="chProf"></canvas></div><div class="btns"><button class="btn small" id="hydCsv" type="button">Profil (CSV)</button></div></div>
+    </section>
+
+    <section id="notesSec">
+      <h2>Notes de terrain</h2>
+      <p class="note" style="margin-top:0">Notez une source, une faille, un puits ou un champ touché, avec une photo, à votre position GPS ou à un point de la carte. Les notes restent sur cet appareil ; exportez-les en CSV ou GeoJSON.</p>
+      <label class="row"><span>Catégorie</span><select id="nCat"></select></label>
+      <label class="row"><span>Texte</span><textarea id="nTxt" rows="2" placeholder="Débit estimé, orientation, observation…"></textarea></label>
+      <label class="btn ghost filebtn" style="margin-top:10px">Ajouter une photo<input type="file" id="nPhoto" accept="image/*" capture="environment" hidden></label>
+      <img id="nPrev" alt="Aperçu de la photo" hidden style="width:100%;max-height:140px;object-fit:cover;border-radius:8px;margin-top:8px">
+      <div class="btns"><button class="btn on" id="nHere" type="button">📍 Note à ma position</button><button class="btn" id="nClick" type="button">Note sur la carte</button></div>
+      <div class="btns"><button class="btn" id="nCsv" type="button" disabled>CSV</button><button class="btn" id="nGeo" type="button" disabled>GeoJSON</button><button class="btn ghost" id="nClear" type="button" disabled>Tout effacer</button></div>
+      <p class="note" id="nCount"></p>
+    </section>
+
+    <section id="shareSec">
+      <h2>Partager et installer</h2>
+      <p class="note" style="margin-top:0">Le lien rouvre la même vue, le même mois, le même indice, les mêmes couches et la zone dessinée.</p>
+      <div class="btns">
+        <button class="btn on" id="shareBtn" type="button">Copier le lien de cette vue</button>
+        <button class="btn" id="installBtn" type="button" hidden>Installer l’application</button>
+      </div>
+      <p class="note" id="installNote"></p>
+    </section>
+
+    <section id="zoneSec">
+      <h2>Statistiques d’une zone</h2>
+      <p class="note" style="margin-top:0">Dessinez une zone : indice moyen du mois, part de la zone en sécheresse, tendance de la pluie depuis 2000, graphiques et fiche PDF d’une page.</p>
+      <div class="btns">
+        <button class="btn" id="zPoly" type="button">⬠ Polygone</button>
+        <button class="btn" id="zRect" type="button">▭ Rectangle</button>
+        <button class="btn" id="zBasin" type="button">Bassin Oum Er-Rbia</button>
+        <button class="btn ghost" id="zClear" type="button">Effacer</button>
+      </div>
+    </section>
+
+    <section id="expSec">
+      <h2>Exporter une image ou une carte</h2>
+      <p class="note" style="margin-top:0">Choisissez une zone, puis téléchargez l’image (PNG géoréférencé pour QGIS, JPEG) ou une carte PDF avec titre, échelle et légende.</p>
+      <div class="btns">
+        <button class="btn" id="expRect" type="button">▭ Rectangle</button>
+        <button class="btn" id="expPoly" type="button">⬠ Polygone</button>
+        <button class="btn" id="expCoord" type="button">⌖ Coordonnées</button>
+        <button class="btn" id="expView" type="button">Vue actuelle</button>
+        <button class="btn" id="expBasin" type="button">Bassin Oum Er-Rbia</button>
+        <button class="btn" id="expMaroc" type="button">Maroc entier</button>
+        <button class="btn ghost" id="expClear" type="button" hidden>Effacer la zone</button>
+      </div>
+    </section>
+
+    <section>
+      <h2>Outils</h2>
+      <label class="row">
+        <span>Aller à une ville</span>
+        <select id="citySel"><option value="">Choisir…</option></select>
+      </label>
+      <div class="btns">
+        <button class="btn" id="btnBasin">Zoom bassin Oum Er-Rbia</button>
+        <button class="btn" id="btnMaroc">Tout le Maroc</button>
+      </div>
+      <div class="btns">
+        <button class="btn" id="btnDist">Mesurer une distance</button>
+        <button class="btn" id="btnArea">Mesurer une surface</button>
+        <button class="btn ghost" id="btnStop">Terminer</button>
+      </div>
+      <p class="note" id="measureOut">Choisissez un outil puis cliquez sur la carte. Double-clic pour terminer.</p>
+      <div class="btns">
+        <button class="btn" id="btnCsv">Exporter l’indice (CSV)</button>
+        <button class="btn" id="btnPrint">Imprimer la carte</button>
+      </div>
+    </section>
+  </aside>
+
+  <!-- ============ Panneau droit : analyse ============ -->
+  <aside id="right" class="panel glass" aria-label="Analyse">
+    <nav class="tabs" role="tablist">
+      <button role="tab" class="tab on" data-tab="t-over" aria-selected="true">Ensemble</button>
+      <button role="tab" class="tab" data-tab="t-point" aria-selected="false">Point</button>
+      <button role="tab" class="tab" data-tab="t-zone" aria-selected="false">Zone</button>
+      <button role="tab" class="tab" data-tab="t-veg" aria-selected="false">Végétation</button>
+      <button role="tab" class="tab" data-tab="t-proj" aria-selected="false">Projet</button>
+    </nav>
+
+    <div class="tabpane on" id="t-over">
+      <div class="seg" id="scopeSeg" role="group" aria-label="Périmètre des indicateurs">
+        <button type="button" class="on" data-scope="basin" aria-pressed="true">Bassin Oum Er-Rbia</button>
+        <button type="button" data-scope="maroc" aria-pressed="false">Tout le Maroc</button>
+      </div>
+      <div class="kpi-main">
+        <div>
+          <div class="kpi-label" id="kLabel">Maroc, indice moyen</div>
+          <div class="kpi-val" id="kVal">–</div>
+        </div>
+        <div class="kpi-class" id="kClass">En attente des données</div>
+      </div>
+      <div class="kpis">
+        <div><b id="kShare">–</b><span>des points en sécheresse (SPI ≤ −1)</span></div>
+        <div><b id="kDry">–</b><span>point le plus sec</span></div>
+        <div><b id="kWet">–</b><span>point le plus humide</span></div>
+      </div>
+      <h3 id="natTitle">Indice moyen, période du projet</h3>
+      <div class="chartbox"><canvas id="chNat"></canvas></div>
+      <p class="note" id="natNote"></p>
+      <button class="btn" id="btnDriest">Aller au mois le plus sec</button>
+      <h3>Bilan par année hydrologique · bassin</h3>
+      <div class="chartbox"><canvas id="chHyB"></canvas></div>
+      <p class="note" id="hyNote"></p>
+      <p class="note">Rouge : moins de 80 % de la normale 1991–2020. Vert : plus de 120 %.</p>
+    </div>
+
+    <div class="tabpane" id="t-point">
+      <div class="empty" id="pointEmpty">
+        <p><b>Cliquez sur la carte</b> pour voir la pluie mensuelle, l’indice de sécheresse et le bilan par année hydrologique d’un lieu.</p>
+      </div>
+      <div id="pointBody" hidden>
+        <h3 id="pName">–</h3>
+        <p class="note" id="pCoord"></p>
+        <div class="kpis two">
+          <div><b id="pNormal">–</b><span>pluie normale par an (1991–2020)</span></div>
+          <div><b id="pNow">–</b><span id="pNowLbl">indice du mois</span></div>
+          <div><b id="pHy">–</b><span>année hydrologique en cours, par rapport à la normale</span></div>
+          <div><b id="pClass">–</b><span>état du mois</span></div>
+        </div>
+        <h3>Pluie mensuelle et indice</h3>
+        <div class="chartbox"><canvas id="chPoint"></canvas></div>
+        <h3>Bilan par année hydrologique (sept. → août)</h3>
+        <div class="chartbox short"><canvas id="chHy"></canvas></div>
+      </div>
+    </div>
+
+    <div class="tabpane" id="t-zone">
+      <div class="empty" id="zoneEmpty">
+        <p><b>Dessinez une zone</b> (panneau Couches → « Statistiques d’une zone ») pour obtenir ses indicateurs de sécheresse et une fiche PDF.</p>
+      </div>
+      <div id="zoneBody" hidden>
+        <h3 id="zTitle">Zone</h3>
+        <p class="note" id="zPts"></p>
+        <div class="kpis two">
+          <div><b id="zArea">–</b><span>surface</span></div>
+          <div><b id="zVal">–</b><span id="zValLbl">indice</span></div>
+          <div><b id="zShare">–</b><span id="zShareLbl">de la zone en sécheresse</span></div>
+          <div><b id="zTrend">–</b><span id="zTrendLbl">tendance de la pluie</span></div>
+          <div><b id="zDry">–</b><span id="zDryLbl">des mois en sécheresse</span></div>
+        </div>
+        <p class="note" id="zNote"></p>
+        <h3>Indice de la zone, mois par mois</h3>
+        <div class="chartbox"><canvas id="chZone"></canvas></div>
+        <h3>Pluie par année hydrologique et tendance</h3>
+        <div class="chartbox"><canvas id="chZoneHy"></canvas></div>
+        <div class="btns"><button class="btn on" id="zPdf" type="button" disabled>Fiche PDF (1 page)</button><button class="btn" id="zCsv" type="button" disabled>Série (CSV)</button></div>
+      </div>
+    </div>
+
+    <div class="tabpane" id="t-veg">
+      <p class="note" style="margin-top:0">Végétation (NDVI) et eau de surface (NDWI) vues par MODIS, pour un lieu au choix : un indicateur direct de l’effet de la sécheresse.</p>
+      <label class="row"><span>Lieu</span><select id="vegSite"></select></label>
+      <p class="note" id="vegLoc"></p>
+      <label class="row"><span>Période</span>
+        <select id="vegPer"><option value="3">3 dernières années</option><option value="5">5 dernières années</option><option value="10">10 dernières années</option><option value="0">Depuis 2000 (long)</option></select></label>
+      <div class="btns">
+        <button class="btn on" id="vegGo" type="button">Charger NDVI et NDWI</button>
+        <label class="btn ghost filebtn" style="margin-top:0">Importer un CSV (GEE)<input type="file" id="vegCsv" accept=".csv,.txt" hidden></label>
+      </div>
+      <div class="vprog" id="vegProg" hidden><i id="vegBar"></i></div>
+      <p class="note" id="vegNote"></p>
+      <h3>NDVI · végétation</h3>
+      <div class="chartbox"><canvas id="chNdvi"></canvas></div>
+      <h3>Anomalie du NDVI (écart au mois normal, %)</h3>
+      <div class="chartbox short"><canvas id="chNdviAnom"></canvas></div>
+      <p class="note" id="vegAnomNote"></p>
+      <h3>NDWI · eau de surface</h3>
+      <div class="chartbox"><canvas id="chNdwi"></canvas></div>
+      <p class="note">NDVI : environ 0,1–0,2 sur sol nu, 0,6 et plus sur culture irriguée en pleine saison. NDWI = (vert − proche infrarouge)/(vert + proche infrarouge) : positif sur l’eau libre (lacs de barrage), négatif sur la végétation et le sol. Chaque valeur est une moyenne sur environ 3 × 3 pixels autour du lieu.</p>
+      <p class="note">Si le service MODIS ne répond pas, exportez la série depuis Google Earth Engine en CSV (colonnes <b>date</b>, <b>ndvi</b>, <b>ndwi</b>) et importez-la ici.</p>
+    </div>
+
+    <div class="tabpane" id="t-proj">
+      <h3>Sujet</h3>
+      <p><b>Analyse et cartographie de la sécheresse dans le bassin de l’Oum Er-Rbia, Maroc (2000–2025).</b> Mini-projet du module « Risques naturels », Groupe 4.</p>
+      <h3>Le bassin en chiffres</h3>
+      <table class="tbl">
+        <tr><td>Superficie</td><td>≈ 48 000 km² (ABHOER), environ 7 % du Maroc. Contour vectorisé de cette carte : ≈ 49 400 km²</td></tr>
+        <tr><td>Fleuve</td><td>de l’Atlas moyen à l’Atlantique, à Azemmour (≈ 550 km selon les sources publiques ; 600 km dans la diapositive 6)</td></tr>
+        <tr><td>Irrigation</td><td>Tadla, Tassaout, Doukkala (plus de 335 000 ha selon la presse ; 400 000 ha dans la diapositive 6)</td></tr>
+        <tr><td>Grands barrages</td><td>Bin el Ouidane, Al Massira, Hassan I, Ahmed El Hansali</td></tr>
+        <tr><td>2023–2024</td><td>pluie −44,6 %, apports aux barrages −76 %</td></tr>
+      </table>
+      <h3>Résultats de la présentation</h3>
+      <ul class="plain">
+        <li><b>SPI</b> SPI-12 surtout négatif depuis 2019, minimum vers 2024 ; SPI-48 humide jusqu’en 2015, sec depuis 2022.</li>
+        <li><b>PDSI</b> années humides 2009–2011 et 2018 ; depuis 2019, négatif tous les mois, jusqu’à environ −6.</li>
+        <li><b>Barrages et nappes</b> le lac d’Al Massira presque disparu entre 2017 et 2024 ; GWSI au maximum en 2010, sous la normale depuis 2020.</li>
+        <li><b>NDVI</b> moyen du bassin entre 0,25 et 0,34 ; meilleures années 2003, 2011, 2018 ; environ 0,25 en 2024. Corrélation +0,81 avec l’humidité du sol, −0,88 avec la température maximale.</li>
+        <li><b>Propagation</b> SPEI et SPI-48 : ρ = 0,93 ; sol et eau de surface réagissent en environ 1 mois, nappes en 1 à 4 mois.</li>
+        <li><b>K-means, Random Forest</b> mois sévères fréquents après 2016 ; GWSI et SPI-48 expliquent le mieux la surface d’eau du barrage.</li>
+      </ul>
+      <h3>Données et méthode du projet</h3>
+      <table class="tbl">
+        <tr><td>CHIRPS</td><td>pluie → SPI</td></tr>
+        <tr><td>TerraClimate</td><td>température, humidité du sol → PDSI, SMCI</td></tr>
+        <tr><td>MODIS, Landsat 7/8</td><td>végétation et eau de surface → NDVI, NDWI</td></tr>
+        <tr><td>GLDAS</td><td>stockage des nappes → GWSI</td></tr>
+        <tr><td>SPEIbase (CSIC)</td><td>pluie moins évapotranspiration → SPEI</td></tr>
+      </table>
+      <p class="note">Chaîne de travail : délimiter le bassin (QGIS, GEE), collecter 2000–2025, prétraiter, calculer les indices, analyser (Spearman, décalage, K-means, Random Forest). SPI : sécheresse modérée sous −1, sévère sous −1,5, extrême sous −2.</p>
+      <h3>Ce que montre ce webmapping</h3>
+      <table class="tbl">
+        <tr><td>NASA POWER</td><td>pluie mensuelle, 1991 → aujourd’hui : grille de 1°, densifiée à 0,5° dans le bassin. SPI-1, 3, 6, 12 et anomalie, normale 1991–2020</td></tr>
+        <tr><td>Contour</td><td>vectorisé sur les cartes de la présentation (pages 6 et 7), géoréférencé sur leur graticule</td></tr>
+        <tr><td>Périmètres irrigués</td><td>carte NDVI 2024 (page 8)</td></tr>
+        <tr><td>Fonds</td><td>Sentinel-2, Sentinel-1, MODIS, VIIRS, Esri, relief</td></tr>
+        <tr><td>Machine à remonter le temps</td><td>Esri Wayback (2014 → aujourd’hui, haute résolution), Sentinel-2 sans nuages (2016 → 2025, 10 m), MODIS Terra (2000 → aujourd’hui, 250 m) : curseur, film, rideau avant / après</td></tr>
+      </table>
+      <p class="note">Les indices de ce webmapping reposent sur une autre source de pluie (NASA POWER) que celle de la présentation (CHIRPS, lisible seulement dans GEE) : les valeurs diffèrent un peu, les grandes périodes sèches et humides se recoupent.</p>
+      <h3>Géométrie : ce qui a été contrôlé</h3>
+      <ul class="plain">
+        <li>Deux cartes indépendantes (pages 6 et 7) se recoupent à 84 %, bords à 1–2 pixels près.</li>
+        <li>Les 3 périmètres irrigués sont entièrement dans le contour.</li>
+        <li>Précision attendue : environ 1 km. Pour la version finale, chargez vos exports QGIS ou ArcGIS (section « Mes données ») pour les comparer, ou remplacez data/basin.js.</li>
+      </ul>
+      <h3>Limites à annoncer</h3>
+      <ul class="plain">
+        <li>Pluie en grille grossière (0,5° à 1°) : elle décrit les gradients du bassin, pas chaque sous-bassin.</li>
+        <li>Pluie estimée par satellite et modèle : à valider avec les stations de l’ABHOER et de la DGM.</li>
+        <li>Au sud de 28° N, la pluie est très faible : l’indice y est peu fiable.</li>
+        <li>Contour issu d’images : pas un jeu de données officiel.</li>
+      </ul>
+      <h3>Équipe</h3>
+      <p>Leila Nanci TOURE · Assan N’zi Churubin ALLANGBA · Sanae AIT SAHLE · Mohammed AIT ABDELMALK · Mohammed ELOUAHMANI<br>
+      Encadrant : Pr. Mohammed EL HILALI<br>
+      Master Géomatique appliquée aux géosciences et à l’environnement, Faculté des Sciences Ben M’Sik, Université Hassan II de Casablanca. Groupe 4.</p>
+    </div>
+  </aside>
+
+  <!-- ============ Frise temporelle ============ -->
+  <section id="dock" class="glass" aria-label="Frise temporelle">
+    <div class="dock-top">
+      <div class="when">
+        <div class="when-month" id="monthLbl">–</div>
+        <div class="when-sub" id="gibsLbl"></div>
+      </div>
+      <div class="gomonth" aria-label="Choisir un mois">
+        <span>Aller au mois</span>
+        <div><select id="goMonth" aria-label="Mois"></select><select id="goYear" aria-label="Année"></select></div>
+      </div>
+      <label class="idxsel">
+        <span>Indice affiché</span>
+        <select id="idxSel"></select>
+      </label>
+      <div class="legend" id="legend"></div>
+    </div>
+    <div class="dock-bar">
+      <button class="round" id="btnPlay" aria-label="Lecture" disabled>▶</button>
+      <button class="round small" id="btnPrev" aria-label="Mois précédent" disabled>‹</button>
+      <button class="round small" id="btnNext" aria-label="Mois suivant" disabled>›</button>
+      <div class="track">
+        <canvas id="stripes"></canvas>
+        <input type="range" id="slider" min="0" max="0" value="0" step="1" disabled aria-label="Mois affiché">
+      </div>
+    </div>
+    <div class="ticks" id="ticks"></div>
+    <div class="loading" id="loading">
+      <div class="bar"><i id="loadBar"></i></div>
+      <span id="loadTxt">Chargement des pluies NASA POWER…</span>
+      <button class="btn small" id="btnRetry" hidden>Réessayer</button>
+    </div>
+  </section>
+
+  <!-- ============ Fenêtre Sentinel-1 ============ -->
+  <div id="expHint" class="glass" hidden>
+    <span id="expHintTxt"></span>
+    <button class="btn small on" id="expDone" type="button" hidden>Terminer</button>
+    <button class="btn small" id="expAbort" type="button">Annuler</button>
+  </div>
+
+  <dialog id="expDialog">
+    <form method="dialog" class="dlg">
+      <h3>Exporter la zone</h3>
+      <div class="coords">
+        <label>Ouest (lon)<input id="xW" type="text" inputmode="decimal"></label>
+        <label>Est (lon)<input id="xE" type="text" inputmode="decimal"></label>
+        <label>Sud (lat)<input id="xS" type="text" inputmode="decimal"></label>
+        <label>Nord (lat)<input id="xN" type="text" inputmode="decimal"></label>
+      </div>
+      <label class="row"><span>Format</span>
+        <select id="xFmt">
+          <option value="zip">PNG géoréférencé (ZIP pour QGIS)</option>
+          <option value="png">PNG seul</option>
+          <option value="jpg">JPEG</option>
+          <option value="pdf">Carte PDF (titre, échelle, légende)</option>
+        </select></label>
+      <label class="row"><span id="xQLbl">Taille de l’image</span><select id="xQ"></select></label>
+      <label class="row" id="xPaperRow"><span>Papier</span><select id="xPaper"><option>A4</option><option>A3</option></select></label>
+      <label class="row"><span>Titre (PDF)</span><input id="xTitle" type="text"></label>
+      <p class="note" id="xInfo"></p>
+      <div class="xbar" id="xBar" hidden><i id="xBarI"></i></div>
+      <div class="btns"><button class="btn on" id="xGo" type="button">Télécharger</button><button class="btn" value="cancel">Fermer</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="s1Dialog">
+    <form method="dialog" class="dlg">
+      <h3>Radar Sentinel-1 · Copernicus</h3>
+      <p>L’instance <b>maroc-radar</b> est déjà branchée. L’image suit la frise temporelle : un mois de scènes à la fois.</p>
+      <label class="row"><span>Adresse WMS de l’instance</span>
+        <input type="url" id="s1Url" placeholder="https://sh.dataspace.copernicus.eu/ogc/wms/votre-identifiant"></label>
+      <label class="row"><span>Couche</span>
+        <select id="s1Layer"></select></label>
+      <label class="row" id="s1OtherRow" hidden><span>Identifiant de la couche</span>
+        <input type="text" id="s1Other" placeholder="par exemple IW_VV_DB"></label>
+      <label class="row"><span>Couche Sentinel-2 L2A (facultatif, pour « Sentinel-2 L2A · mois choisi »)</span>
+        <input type="text" id="s2LayerIn" placeholder="par exemple 1_TRUE_COLOR ou TRUE_COLOR"></label>
+      <p class="note"><b>Si l’image reste noire ou vide :</b> dans le Configuration Utility, désactivez le bouton « Disable OGC requests » (barre latérale), enregistrez, puis rechargez la carte. Pour la Méditerranée et le Maroc, utilisez les couches IW ; les couches EW servent surtout aux pôles.</p>
+      <div class="btns">
+        <button class="btn" id="s1Save" value="save">Enregistrer et afficher</button>
+        <button class="btn ghost" value="cancel">Annuler</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- ============ Graphique en plein écran ============ -->
+  <dialog id="chartDialog">
+    <div class="cd-head">
+      <h3 id="cdTitle">Graphique</h3>
+      <div class="btns">
+        <button class="btn" id="cdPng" type="button">Enregistrer l’image (PNG)</button>
+        <button class="btn" id="cdCsv" type="button">Données (CSV)</button>
+        <button class="btn ghost" id="cdFull" type="button">Plein écran</button>
+        <button class="btn ghost" id="cdClose" type="button">Fermer</button>
+      </div>
+    </div>
+    <div class="cd-body"><canvas id="cdCanvas"></canvas></div>
+    <p class="note" id="cdSrc"></p>
+  </dialog>
+
+  <div id="toast" role="status" aria-live="polite"></div>
+
+  <script src="js/sw-register.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/shpjs@4.0.4/dist/shp.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@tmcw/togeojson@5.8.1/dist/togeojson.umd.js"></script>
+  <script src="data/data.js"></script>
+  <script src="data/basin.js"></script>
+  <script src="js/config.js"></script>
+  <script src="js/drought.js"></script>
+  <script src="data/wayback.js"></script>
+  <script src="js/app.js"></script>
+  <script src="js/histoire.js"></script>
+  <script src="js/extras.js"></script>
+  <script src="js/vegetation.js"></script>
+  <script src="js/geology.js"></script>
+  <script src="js/export.js"></script>
+  <script src="js/zone.js"></script>
+  <script src="js/hydro.js"></script>
+  <script src="js/share.js"></script>
+  <script src="js/notes.js"></script>
+  <script src="js/mobile.js"></script>
+</body>
+</html>
