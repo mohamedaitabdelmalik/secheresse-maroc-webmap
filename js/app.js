@@ -61,7 +61,7 @@
      ====================================================================== */
   const S = {
     data: null, t: 0, idx: 'spi3', nat: null, studyStart: 0, scope: 'basin',
-    baseId: 'dark', baseLayer: null,
+    baseId: 'clarity', baseLayer: null,
     cmpOn: false, cmpLayer: null, frac: 0.5,
     sel: null, selRing: null, playing: false, timer: null
   };
@@ -175,8 +175,8 @@
     const p = n => String(n).padStart(2, '0');
     return y + '-' + p(m + 1) + '-01/' + y + '-' + p(m + 1) + '-' + p(last);
   }
-  const darkBase = pane => tile('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
-    { subdomains: 'abcd', pane: pane, attribution: '© OpenStreetMap · © CARTO' });
+  const darkBase = pane => tile('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',
+    { pane: pane, maxNativeZoom: 16, maxZoom: 19, attribution: 'Esri, HERE, Garmin, © OpenStreetMap contributors' });
 
   const BASES = {
     dark: { label: 'Plan sombre', sub: 'Fond neutre pour les indices', tag: 'Plan', sw: 'dark', mk: darkBase },
@@ -1207,7 +1207,7 @@
 
   buildLegend();
   buildLayerPanel();
-  selectBase('dark');
+  selectBase('clarity');
   fitBasin();
   loadData(false);
 
