@@ -16,7 +16,7 @@ Panneau « Couches », tout en haut. Trois archives d’images réelles, sans co
 
 Fonctions : curseur et lecture en film, rideau avant / après avec les deux dates affichées sur la carte, option « Suivre la frise des pluies » (l’image suit le mois choisi en bas), et un menu de sites d’étude (lac d’Al Massira, Bin el Ouidane, Ahmed El Hansali, Hassan I, périmètres de Tadla). Choisir un site ouvre directement Sentinel-2 2018 contre 2024.
 
-À dire à l’oral :
+
 
 - Les dates Wayback sont des **dates de publication** Esri. La prise de vue peut être plus ancienne, de quelques mois à quelques années. Pour la date réelle, utilisez le Wayback d’Esri (livingatlas.arcgis.com/wayback).
 - Une mosaïque Sentinel-2 mélange des images de plusieurs mois (surtout l’été). Elle ne donne pas le niveau d’eau d’un jour précis.
